@@ -152,8 +152,9 @@ body::before {
 /* ─── Cabinet row ─── */
 
 .cabinet-row {
+  --cab-gap: 24px;
   display: grid;
-  gap: 24px;
+  gap: var(--cab-gap);
   grid-template-columns: repeat(4, 1fr);
   align-items: end;
 }
@@ -188,6 +189,25 @@ body::before {
 .cabinet:nth-child(2) { animation-delay: 0.3s; transform: translateY(45px); }
 .cabinet:nth-child(3) { animation-delay: 0.45s; }
 .cabinet:nth-child(4) { animation-delay: 0.6s; transform: translateY(45px); }
+
+/* The fifth cabinet (Zeeb Tunes) stands centered on a row of its own, the same
+   size as the four above it, until the hall is wide enough for five across. */
+.cabinet:nth-child(5) {
+  animation-delay: 0.75s;
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc((100% - 3 * var(--cab-gap)) / 4);
+}
+
+@media (min-width: 1500px) {
+  .scene { max-width: 1480px; }
+  .cabinet-row { grid-template-columns: repeat(5, 1fr); }
+  .cabinet:nth-child(5) {
+    grid-column: auto;
+    justify-self: stretch;
+    width: auto;
+  }
+}
 
 .cabinet:hover {
   transform: translateY(-6px);
@@ -304,6 +324,12 @@ body::before {
   width: auto;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)) saturate(1.05);
   animation: crtHover 4s ease-in-out infinite alternate;
+}
+
+/* Grace's boombox has a black handle and outline; a light edge keeps them
+   from sinking into the dark screen. */
+.cab-tunes .crt-art {
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.8)) drop-shadow(0 0 10px rgba(255, 122, 200, 0.6));
 }
 
 /* A live clip filling the whole screen, under the scanlines and tint so it
@@ -1012,6 +1038,8 @@ body::before {
   /* Four cabinets make an even two-by-two here, so the show cabinet no
      longer needs to span the row on its own. */
   .cabinet:nth-child(4) { transform: none; }
+  /* The fifth sits centered under the two-by-two at the same width. */
+  .cabinet:nth-child(5) { width: calc((100% - var(--cab-gap)) / 2); }
   /* Single column: the screen comes first, episodes queue up under it */
   .dialog-body {
     display: flex;
@@ -1077,6 +1105,11 @@ body::before {
   }
   .cabinet:nth-child(2) { transform: translateY(30px); }
   .cabinet:nth-child(4) { transform: translateY(30px); }
+  .cabinet:nth-child(5) {
+    grid-column: auto;
+    justify-self: stretch;
+    width: auto;
+  }
 
   /* Compact card layout: title stays on top with the screen art and the
      play button side by side beneath it, so the game name and its button
@@ -1144,7 +1177,7 @@ body::before {
   .ticker { font-size: 14px; letter-spacing: 0.18em; }
   .sign { font-size: clamp(30px, 5.2vw, 48px); }
   .subtitle { font-size: 12px; letter-spacing: 0.26em; }
-  .cabinet-row { gap: 14px; }
+  .cabinet-row { --cab-gap: 14px; }
   .cab-top { padding: 10px 12px 10px; gap: 8px; }
   .cab-marquee { padding: 8px 8px; }
   .cab-marquee span { font-size: 14px; }
@@ -1182,6 +1215,11 @@ body::before {
 
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 780px) {
   .cabinet-row { grid-template-columns: repeat(4, 1fr); }
+  .cabinet:nth-child(5) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 3 * var(--cab-gap)) / 4);
+  }
   /* Four across leaves ~190px per cabinet: the screen caption wraps and
      clips, and "Zeeb Underwater" breaks onto two lines at 14px */
   .crt-label { display: none; }

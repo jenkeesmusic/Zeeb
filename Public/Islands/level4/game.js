@@ -1674,6 +1674,11 @@ class OceanAnimation {
         this.coinSound = new Audio(encodeURI('../../audio/Sound_FX/coin high.mp3'));
         this.coinSound.volume = 0.65;
 
+        // Grace's "You Lost!" jingle: plays once when the last life is gone.
+        // The level music stops for it and starts over on a restart.
+        this.lostSound = new Audio(encodeURI('../Audio/You Lost! Zeeb Islands.m4a'));
+        this.lostSound.volume = 0.5;
+
         // Ocean waves ambient loop
         this.wavesAmbient = new Audio(encodeURI('../../audio/Sound_FX/main_waves.mp3'));
         this.wavesAmbient.loop = true;
@@ -2269,6 +2274,7 @@ class OceanAnimation {
                 if (this.lives <= 0) {
                     this.gameOver = true;
                     this.state = 'gameover';
+                    this.playLostSound();
                 } else {
                     // Pause and wait for player to press space
                     this.state = 'wipeout';
@@ -3428,7 +3434,25 @@ class OceanAnimation {
         ctx.restore();
     }
 
+    playLostSound() {
+        this.music.pause();
+        this.musicStarted = false;
+        this.lostSound.currentTime = 0;
+        this.lostSound.play().catch(() => {});
+    }
+
+    stopLostSound() {
+        this.lostSound.pause();
+        this.lostSound.currentTime = 0;
+    }
+
     restartGame() {
+        this.stopLostSound();
+        if (!this.musicStarted) {
+            this.music.currentTime = 0;
+            this.music.play().catch(() => {});
+            this.musicStarted = true;
+        }
         this.state = 'playing';
         this.score = 0;
         this.coinsCollected = this.debugStartCoins;
@@ -4173,6 +4197,7 @@ class OceanAnimation {
     }
 
     goToTitle() {
+        this.stopLostSound();
         document.body.classList.remove('theatre');
         this.state = 'title';
         this.titleMusicTriggered = true; // already interacted
@@ -5635,6 +5660,7 @@ window.addEventListener('DOMContentLoaded', () => {
             ocean.music.pause();
             ocean.titleMusic.pause();
             ocean.wavesAmbient.pause();
+            ocean.lostSound.pause();
         } else {
             if (ocean.musicStarted) ocean.music.play().catch(() => {});
             if (ocean.titleMusicStarted) ocean.titleMusic.play().catch(() => {});
@@ -5645,5 +5671,6 @@ window.addEventListener('DOMContentLoaded', () => {
         ocean.music.pause();
         ocean.titleMusic.pause();
         ocean.wavesAmbient.pause();
+        ocean.lostSound.pause();
     });
 });

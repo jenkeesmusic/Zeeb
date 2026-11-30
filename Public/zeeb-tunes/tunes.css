@@ -1,0 +1,1284 @@
+/* Zeeb Tunes: Zeeb's radio station.
+   Colors come from Zeeb himself and his bathtub: tub-water blue, rubber-duck
+   yellow, beak orange, zebra black and Zeeb's own warm white. */
+
+:root {
+  --tub: #1b46d8;
+  --tub-deep: #1436ad;
+  --duck: #ffd23f;
+  --duck-pale: #fff1bd;
+  --beak: #ff7a1f;
+  --ink: #14121a;
+  --ink-soft: #3a3640;
+  --white: #fffaf0;
+  --display: "Bagel Fat One", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+  --body: "Spline Sans", "Trebuchet MS", "Segoe UI", sans-serif;
+  /* Boombox width. Every part of the radio scales from this one number. */
+  --w: min(43vw, 31vh, 340px);
+  /* The page color behind everything. A game backdrop changes it. */
+  --field: var(--tub);
+}
+
+:root[data-scene="space"] { --field: #000000; }
+/* The arcade hall's darkest purple, from the homepage (menu.css --hall-1). */
+:root[data-scene="arcade"] { --field: #0a0612; }
+/* The blue at the very top of the Islands sky, so on a phone the title above
+   the radio runs into the sky with no seam. */
+:root[data-scene="ocean"] { --field: #0666f8; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+a, button { -webkit-tap-highlight-color: transparent; }
+
+html {
+  background: var(--field);
+  transition: background-color 0.7s ease;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--body);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--white);
+  overflow-x: hidden;
+}
+
+img { -webkit-touch-callout: none; }
+
+:focus-visible {
+  outline: 4px solid var(--duck);
+  outline-offset: 3px;
+}
+
+/* ─── Page frame ───
+   Phones: one column, the radio sticks to the top while the songs scroll.
+   .left only becomes a real box on wide screens (see the desktop block). */
+
+/* The antenna, the Cucumber and the radio waves reach past the radio; clipping
+   here keeps them from making the page slide sideways. (Clip, not hidden, and
+   not on html: either of those would stop the radio from staying pinned.) */
+.page { display: block; overflow-x: clip; }
+.left { display: contents; }
+
+/* ─── Masthead ─── */
+
+.masthead {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 18px 10px;
+  padding-top: max(14px, env(safe-area-inset-top));
+  text-align: center;
+}
+
+.back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 18px 8px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 19px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.back svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.back:hover { background: #000; }
+
+.wordmark {
+  position: relative;
+  isolation: isolate;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(56px, 16vw, 118px);
+  line-height: 0.92;
+  letter-spacing: 0.005em;
+  color: var(--white);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The hard black shadow is a second copy of the word set just behind the
+   first. A drop-shadow filter would be shorter, but Safari draws it wrong on
+   text that is filled with a picture, and phones are where this gets played. */
+.wordmark::before {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  left: 0.045em;
+  top: 0.055em;
+  width: 100%;
+  color: var(--ink);
+  z-index: -1;
+}
+
+/* Zebra letters: Zeeb's white with his tapered black stripes brushed across. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .wordmark span {
+    background-color: var(--white);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Cg fill='%2314121a'%3E%3Cpath d='M12 30C60 10 120 12 176 34 120 26 60 28 12 30Z'/%3E%3Cpath d='M30 74C80 56 140 60 190 84 140 74 80 72 30 74Z'/%3E%3Cpath d='M8 106C40 94 80 96 112 112 80 106 40 106 8 106Z'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 1.55em 0.93em;
+    background-position: 0.1em 0.12em;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+}
+
+.tagline {
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: 600;
+  max-width: 30ch;
+}
+
+/* ─── Stage: the radio and its controls ─── */
+
+.stage {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  /* Top room for the radio waves at the antenna tip when the stage is pinned. */
+  padding: 18px 16px 12px;
+  background: var(--field);
+  transition: background-color 0.7s ease;
+  border-bottom: 3px solid var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ─── Game backdrops ───
+   Astroid Dodger songs: the game's starfield and Planet Zeeb.
+   Zeeb Islands songs: the game's daytime sky, sun and islands, with its waves.
+   Each one fades in while a song from that game is the one picked. */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scene-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+
+:root[data-scene="space"] .scene-space,
+:root[data-scene="ocean"] .scene-ocean,
+:root[data-scene="arcade"] .scene-arcade {
+  opacity: 1;
+}
+
+.scene-space { background: #000; }
+
+/* Press Start: the gamesbygrace.com homepage's arcade hall, copied from
+   menu.css (body::before, .hall-floor, .hall-haze). Change it there, change it
+   here. While a song plays, the floor grid rolls toward you. */
+.scene-arcade {
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 700px at 50% -10%, rgba(108, 32, 178, 0.55), transparent 70%),
+    radial-gradient(900px 500px at 50% 110%, rgba(255, 45, 117, 0.22), transparent 70%),
+    linear-gradient(180deg, #0a0612, #16092b 40%, #1b0b38);
+}
+
+.arcade-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 42%;
+  background-image:
+    linear-gradient(180deg, transparent 0%, rgba(255, 45, 117, 0.08) 40%, rgba(255, 45, 117, 0.18) 100%),
+    linear-gradient(to right, rgba(180, 120, 255, 0.4) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(180, 120, 255, 0.4) 1px, transparent 1px);
+  background-size: 100% 100%, 60px 100%, 100% 40px;
+  background-position: 0 0, 50% 0, 0 0;
+  transform: perspective(600px) rotateX(60deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 40%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 40%, #000 100%);
+}
+
+.is-playing .arcade-floor { animation: floorRoll var(--beat) linear infinite; }
+
+@keyframes floorRoll {
+  from { background-position: 0 0, 50% 0, 0 0; }
+  to { background-position: 0 0, 50% 0, 0 40px; }
+}
+
+.arcade-haze {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(2px 2px at 10% 20%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 30% 70%, rgba(180, 255, 220, 0.2), transparent),
+    radial-gradient(2px 2px at 70% 30%, rgba(255, 200, 255, 0.25), transparent),
+    radial-gradient(1.5px 1.5px at 85% 60%, rgba(200, 230, 255, 0.2), transparent),
+    radial-gradient(2px 2px at 55% 85%, rgba(255, 180, 200, 0.22), transparent);
+  opacity: 0.7;
+}
+
+.scene-space canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* tunes.js sizes and places this box so the picture always covers the scene,
+   the way the game fills its own screen. */
+.ocean-box { position: absolute; }
+
+.ocean-box img,
+.ocean-box canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The island under the radio. tunes.js sets its place and width. Like in the
+   game, it swells a little and back, here once every two beats. */
+.ocean-island {
+  position: absolute;
+  display: block;
+  height: auto;
+  transform-origin: 50% 82%;
+}
+.is-playing .ocean-island { animation: islandPulse calc(var(--beat) * 2) ease-in-out infinite; }
+
+@keyframes islandPulse {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.02; }
+}
+
+.planet {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  z-index: -1;
+  width: 58px;
+  height: auto;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  filter: drop-shadow(0 0 14px rgba(160, 100, 220, 0.8));
+  pointer-events: none;
+}
+
+:root[data-scene="space"] .planet {
+  opacity: 0.75;
+  animation: planetFloat 9s ease-in-out infinite;
+}
+
+/* The backdrop is the scenery now, so the yellow disc steps aside. */
+.sun { transition: opacity 0.5s ease; }
+:root[data-scene] .sun { opacity: 0; }
+
+/* The rig is the radio's whole footprint: the boombox photo plus the headroom
+   above it that the antenna rises into. Children are placed in percentages of
+   this box, so the scene keeps its proportions at any size. */
+.rig {
+  position: relative;
+  /* Zeeb stands to the left, as big as the radio (Grace's rule). Shifting the
+     radio right by half of Zeeb keeps the two of them centered as a pair. */
+  left: calc(var(--w) * 0.46);
+  width: var(--w);
+  aspect-ratio: 1979 / 2314;
+}
+
+.rig::before {
+  content: "";
+  position: absolute;
+  left: 5%;
+  right: 3%;
+  bottom: -2.4%;
+  height: 7%;
+  background: radial-gradient(ellipse at center, rgba(6, 12, 60, 0.6), rgba(6, 12, 60, 0) 70%);
+  z-index: 0;
+}
+
+.sun {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  width: 92%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--duck);
+  z-index: 0;
+}
+
+.boombox {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1979 / 1984;
+  z-index: 1;
+  transform-origin: 50% 100%;
+}
+
+.boombox-photo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: filter 0.7s ease;
+}
+
+/* Grace's station line, in the dial window where she drew it. tunes.js sets
+   --station to slide it to each song's station. The spring goes about 4% past
+   the station; a bigger one would poke the line onto the window's black frame
+   (DIAL in tunes.js leaves room for this one). */
+.needle {
+  position: absolute;
+  left: 41.94%;
+  top: 61.95%;
+  width: 3.39%;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+  transform: translateX(var(--station, 0%));
+  transition: transform 0.7s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+/* The pointer of Grace's left knob (the tuning knob). The picture is a square
+   centered on the knob, so it turns about the knob's middle, in step with the
+   station line. Only the pointer turns: the knob's own shading stays put. */
+.knob-line {
+  position: absolute;
+  left: 38.5%;
+  top: 81.35%;
+  width: 10.41%;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+  transform: rotate(var(--turn, 0deg));
+  transition: transform 0.7s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+/* Grace's two knobs are buttons: the left one tunes to the next song (its
+   pointer turns), the right one changes Zeeb's dance. Each button is a round
+   spot over its knob, a bit bigger than the knob so a finger finds it, and
+   no bigger than half the gap between them. Nothing is drawn over her knobs
+   until a finger or the mouse is on them: then a soft light ring shows. */
+.knob {
+  position: absolute;
+  z-index: 3;
+  width: 10.5%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  translate: -50% -50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.knob-tune { left: 43.73%; top: 86.52%; }
+.knob-dance { left: 54.88%; top: 86.6%; }
+.knob::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(255, 250, 240, 0.9), 0 0 14px 4px rgba(255, 210, 63, 0.7);
+  opacity: 0;
+  scale: 0.9;
+  transition: opacity 0.15s ease, scale 0.15s ease;
+}
+@media (hover: hover) {
+  .knob:hover::after { opacity: 0.8; scale: 1; }
+}
+.knob:active::after,
+.knob.is-pressed::after { opacity: 1; scale: 0.92; transition-duration: 60ms; }
+.knob:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+
+/* Her handle and outline are black, and so is space. A soft glow in Planet
+   Zeeb's purple keeps the whole radio in view there. */
+:root[data-scene="space"] .boombox-photo,
+:root[data-scene="space"] .aerial-art {
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 16px rgba(170, 110, 230, 0.85));
+}
+
+/* The arcade hall is nearly black too; there the glow is the homepage's neon pink. */
+:root[data-scene="arcade"] .boombox-photo,
+:root[data-scene="arcade"] .aerial-art {
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 16px rgba(255, 45, 117, 0.8));
+}
+
+/* Grace's antenna. Off: turned to point straight down, where the radio hides
+   it. On: it swings up over the top right corner with a little spring. The
+   turning point is the middle of the purple ball at its base. */
+.aerial,
+.aerial-sway {
+  position: absolute;
+  inset: 0;
+  transform-origin: 93.48% 30.75%;
+}
+
+.aerial {
+  z-index: 0;
+  pointer-events: none;
+  transform: rotate(150deg);
+  transition: transform 0.5s cubic-bezier(0.5, 0, 0.6, 1);
+}
+
+.is-on .aerial {
+  transform: rotate(-12deg);
+  transition: transform 0.75s cubic-bezier(0.34, 1.56, 0.5, 1);
+}
+
+.aerial-art {
+  position: absolute;
+  left: 89.2%;
+  top: -9.52%;
+  width: 29.05%;
+  height: auto;
+}
+
+/* Grace's radio waves, one picture per ring. All three pictures cover the
+   same patch of her antenna page, so they share one place. It is worked out
+   from the antenna's own place above (same cut, same scale), and the ripple
+   grows out from the middle of the ball at the antenna's tip. */
+.wave {
+  position: absolute;
+  left: 99.52%;
+  top: -18.06%;
+  width: 28.47%;
+  height: auto;
+  opacity: 0;
+  transform-origin: 52% 51.4%;
+}
+
+.zeeb {
+  position: absolute;
+  left: -92%;
+  bottom: -1%;
+  width: 90%;
+  height: auto;
+  z-index: 2;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 6px 0 rgba(6, 12, 60, 0.35));
+}
+
+/* ─── Cucumber cameo ───
+   The dressed-up Cucumber waits out of sight to the right of the radio and
+   leans in for a few seconds now and then while a song plays. */
+
+.cuke {
+  position: absolute;
+  left: 103%;
+  bottom: -1%;
+  width: 14%;
+  height: auto;
+  z-index: 2;
+  opacity: 0;
+  transform: translate(45%, 8%) rotate(22deg);
+  transform-origin: 50% 100%;
+  transition: transform 0.5s cubic-bezier(0.5, 0, 0.7, 0.4), opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.cuke.is-here {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.5, 1), opacity 0.25s ease;
+}
+
+.is-playing .cuke.is-here { animation: cukeSway 1s ease-in-out infinite; }
+
+@keyframes cukeSway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+/* ─── Music notes ─── */
+
+.notes {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s, 40px);
+  height: var(--s, 40px);
+  margin: calc(var(--s, 40px) / -2) 0 0 calc(var(--s, 40px) / -2);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  will-change: transform, opacity;
+}
+
+/* Each note is one of Grace's drawings. The thin light edge only helps it
+   stand out on the blue, the ocean and the black of space. */
+.note img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
+  animation: noteSway var(--sway, 1.3s) ease-in-out infinite alternate;
+}
+
+/* ─── Deck: what is playing, and the three keys ─── */
+
+.deck {
+  width: min(100%, 560px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.now { min-width: 0; }
+
+.now-state {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--duck);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Always one line, so the keys, the bar and the song list never move when the
+   song changes. tunes.js marks a title too long for the space (.is-long) and
+   sets how far and how slowly it slides. */
+.now-title {
+  font-family: var(--display);
+  font-size: clamp(21px, 5.6vw, 30px);
+  line-height: 1.2;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.now-title > span { display: inline-block; }
+
+/* A long title slides, and whichever edge is cut off fades softly: the right
+   edge while the start shows, the left edge while the end shows. The fade
+   and the slide run on the same clock (tunes.js restarts both together). */
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+.now-title.is-long {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  animation: titleFade var(--title-time, 9s) ease-in-out infinite;
+}
+.now-title.is-long > span {
+  animation: titleSlide var(--title-time, 9s) ease-in-out infinite;
+}
+
+/* Rest at the start, slide to show the end, rest, slide back. */
+@keyframes titleSlide {
+  0%, 20% { translate: 0; }
+  50%, 70% { translate: var(--title-shift, 0); }
+  100% { translate: 0; }
+}
+@keyframes titleFade {
+  0%, 20% { --fade-l: 0px; --fade-r: 0.9em; }
+  50%, 70% { --fade-l: 0.9em; --fade-r: 0px; }
+  100% { --fade-l: 0px; --fade-r: 0.9em; }
+}
+
+.keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Play's width; back and next keep Grace's own sizes next to it. */
+  --key: 62px;
+}
+
+/* Grace's buttons, made into real keys. From the bottom up: a soft shadow on
+   the floor, a dark rim, a gold side wall cut to the button's own outline,
+   and her drawing on top. Pressing sinks her drawing onto the wall, so the
+   wall disappears and the floor shadow tightens. Her drawing itself is never
+   recolored or filtered. --depth is how tall the wall is. */
+.key {
+  --depth: 9%;
+  --art: none;
+  position: relative;
+  width: calc(var(--key) * 0.8);
+  aspect-ratio: 192 / 207;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.key-back { --art: url("key-back.webp"); }
+.key-play { --art: url("key-play.webp"); width: var(--key); aspect-ratio: 240 / 260; }
+.key-next { --art: url("key-next.webp"); width: calc(var(--key) * 0.779); aspect-ratio: 187 / 207; }
+
+/* Floor shadow */
+.key::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -14%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(8, 6, 30, 0.55), rgba(8, 6, 30, 0));
+  transition: transform 160ms cubic-bezier(0.3, 1.4, 0.5, 1), opacity 160ms ease;
+}
+
+/* Dark rim under the wall, then the wall itself: both are the button's
+   outline, filled. */
+.key::after,
+.key-wall {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--art) center / 100% 100% no-repeat;
+  mask: var(--art) center / 100% 100% no-repeat;
+}
+.key::after {
+  background: var(--ink);
+  translate: 0 calc(var(--depth) + 3%);
+}
+.key-wall {
+  z-index: 1;
+  translate: 0 var(--depth);
+  /* Lit from above, like her drawing: brighter gold at the top of the wall. */
+  background: linear-gradient(180deg, #f2b51c 0%, #d48a06 55%, #a86400 100%);
+}
+
+.key-face {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  transition: translate 160ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.key-face img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (hover: hover) {
+  .key:hover .key-face { translate: 0 -3%; }
+  .key:hover::before { transform: scale(1.06); opacity: 0.85; }
+}
+
+/* Pressed: her drawing lands on the wall. .is-pressed is set from tunes.js,
+   because iPhones do not show :active on a quick tap. */
+.key:active .key-face,
+.key.is-pressed .key-face {
+  translate: 0 calc(var(--depth) - 1%);
+  transition-duration: 60ms;
+  transition-timing-function: ease-out;
+}
+.key:active::before,
+.key.is-pressed::before {
+  transform: scale(0.86);
+  opacity: 1;
+  transition-duration: 60ms;
+}
+
+.key:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 5px;
+}
+
+.icon-pause { visibility: hidden; }
+.is-on .icon-play { visibility: hidden; }
+.is-on .icon-pause { visibility: visible; }
+
+.progress {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 250, 240, 0.28);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--duck);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.25s linear;
+}
+
+/* The note counter never pushes anything: on a phone it floats as a badge in
+   the top corner of the radio area, and on wide screens its line is kept
+   free from the start. */
+.pops {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 6;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(20, 18, 26, 0.55);
+  font-size: 15px;
+  font-weight: 700;
+  visibility: hidden;
+}
+.pops.is-shown { visibility: visible; }
+
+/* ─── Credit, under the song list ─── */
+
+.credit {
+  position: relative;
+  z-index: 1;
+  padding: 0 16px max(28px, env(safe-area-inset-bottom));
+  margin-top: -24px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+.credit p { margin: 0; }
+/* Until tunes.js fills the list, the credit would sit right under the radio
+   and then jump down. It waits instead. */
+.songs:empty + .credit { display: none; }
+
+/* ─── Song list ─── */
+
+.songs {
+  /* Above the backdrop, which on wide screens sits behind the whole page. */
+  position: relative;
+  z-index: 1;
+  padding: 22px 16px 60px;
+  padding-bottom: max(60px, env(safe-area-inset-bottom));
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.group {
+  margin: 0 0 26px;
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 6px 7px 0 var(--ink);
+  overflow: hidden;
+  break-inside: avoid;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px 12px;
+}
+
+.group-art {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex: none;
+}
+
+.group-name {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.group-count {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.song {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 20px;
+  border: 0;
+  border-top: 2px solid rgba(20, 18, 26, 0.16);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.song:hover { background: var(--duck-pale); }
+.song:focus-visible { outline-offset: -5px; outline-color: var(--tub); }
+.song.is-current { background: var(--duck); }
+
+.song-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--duck);
+}
+
+.song-icon svg { width: 22px; height: 22px; fill: currentColor; margin-left: 3px; }
+
+.bars {
+  display: none;
+  align-items: flex-end;
+  gap: 4px;
+  height: 22px;
+}
+
+.bars i {
+  display: block;
+  width: 5px;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;
+  transform-origin: 50% 100%;
+  transform: scaleY(0.35);
+}
+
+.song.is-current .song-icon svg { display: none; }
+.song.is-current .bars { display: flex; }
+
+.song-title {
+  display: block;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.song-where {
+  display: block;
+  margin-top: 3px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+
+.song.is-current .song-where { color: var(--ink); }
+
+.song-time {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.noscript {
+  margin: 20px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--white);
+  color: var(--ink);
+}
+
+/* ─── Motion while a song is playing ─── */
+
+/* Everything that moves to the music runs on the song's own beat: --beat is
+   set by tunes.js from the song's measured tempo (60 / bpm seconds), and
+   tunes.js keeps each of these locked to the song's beats while it plays
+   (beatLock), so pausing or a slow connection cannot leave them off-beat.
+   The radio bumps every beat, the antenna and the sun sway every two, the
+   waves ripple out every two, and the arcade floor rolls one line a beat. */
+.stage { --beat: 0.5455s; }
+.is-playing .boombox { animation: bump var(--beat) cubic-bezier(0.3, 0, 0.4, 1) infinite; }
+/* Zeeb dances. Each dance is eight beats long, so his moves land on the
+   song's beats. Each game has its own dance, and the right knob on the radio
+   picks another one (data-dance). When the music stops, tunes.js eases him
+   back to standing. */
+.is-playing .zeeb { animation: zeebBop calc(var(--beat) * 8) ease-in-out infinite; }
+:root[data-scene="space"] .is-playing .zeeb { animation-name: zeebFloat; }
+:root[data-scene="ocean"] .is-playing .zeeb { animation-name: zeebSurf; }
+.stage[data-dance="bop"].is-playing .zeeb { animation-name: zeebBop; }
+.stage[data-dance="float"].is-playing .zeeb { animation-name: zeebFloat; }
+.stage[data-dance="surf"].is-playing .zeeb { animation-name: zeebSurf; }
+.is-playing .sun { animation: sunPulse calc(var(--beat) * 2) ease-in-out infinite; }
+.is-playing .aerial-sway { animation: antSway calc(var(--beat) * 2) ease-in-out infinite; }
+.is-playing .wave { animation: waveOut calc(var(--beat) * 2) ease-out infinite; }
+.song.is-playing .bars i { animation: bars 0.62s ease-in-out infinite alternate; }
+.song.is-playing .bars i:nth-child(2) { animation-duration: 0.47s; animation-delay: -0.2s; }
+.song.is-playing .bars i:nth-child(3) { animation-duration: 0.55s; animation-delay: -0.35s; }
+
+@keyframes bump {
+  0%, 100% { transform: scale(1); }
+  16% { transform: scale(1.018, 1.03); }
+}
+
+/* Zeeb's dances.
+   Every step lists the same four moves in the same order, even when a move is
+   not used, so the browser can blend each one smoothly into the next step:
+     translate  where he is: sideways in parts of his width, up in parts of
+                his height (minus is left, and minus is up)
+     rotate     leaning over on his feet (minus leans left)
+     rotateY    turning around (360deg is one whole turn)
+     scale      squashed wide and short, or stretched thin and tall
+   He is as big as the radio and stands right beside it, so he dances in his
+   own spot: hops go no higher than 15% of his height, steps sideways go left
+   (away from the radio) by 8% of his width at most, and every lean to the
+   right or squash out wide comes with a small step left, so he never touches
+   the radio. One beat is 12.5%, and the big moments (landings, squashes,
+   leans, robot snaps) sit on beats or half beats so they hit with the music. */
+
+/* The plain blue page and the Arcade: two hops, rock left and right, squash
+   and stretch, a wiggle, then a jump with a full turn. It starts squashed,
+   because the jump at the end lands on the next bar's first beat. */
+@keyframes zeebBop {
+  /* Two hops: he lands squashed on beats 1, 2 and 3, up in the air between. */
+  0%      { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
+  6.25%   { transform: translate(0%, -15%) rotate(0deg) rotateY(0deg) scale(0.95, 1.07); }
+  12.5%   { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
+  18.75%  { transform: translate(-4%, -13%) rotate(-6deg) rotateY(0deg) scale(0.95, 1.07); }
+  25%     { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.08, 0.92); }
+  /* Rock over to the left, dip in the middle on beat 4, rock to the right. */
+  31.25%  { transform: translate(-3%, 0%) rotate(-10deg) rotateY(0deg) scale(1, 1); }
+  37.5%   { transform: translate(-5%, 0%) rotate(0deg) rotateY(0deg) scale(1.06, 0.94); }
+  43.75%  { transform: translate(-5%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
+  /* Squash down low on beats 5 and 6, stretch up tall between. */
+  50%     { transform: translate(-5%, 0%) rotate(0deg) rotateY(0deg) scale(1.12, 0.84); }
+  56.25%  { transform: translate(0%, -4%) rotate(0deg) rotateY(0deg) scale(0.88, 1.14); }
+  62.5%   { transform: translate(-5%, 0%) rotate(0deg) rotateY(0deg) scale(1.12, 0.84); }
+  68.75%  { transform: translate(0%, -4%) rotate(0deg) rotateY(0deg) scale(0.88, 1.14); }
+  75%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
+  /* A quick wiggle on quarter beats. */
+  78.125% { transform: translate(-2%, 0%) rotate(-8deg) rotateY(0deg) scale(1, 1); }
+  81.25%  { transform: translate(-4%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
+  84.375% { transform: translate(-2%, 0%) rotate(-8deg) rotateY(0deg) scale(1, 1); }
+  /* Crouch on beat 8, jump and turn all the way around, and land on beat 1. */
+  87.5%   { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
+  92%     { transform: translate(-2%, -15%) rotate(0deg) rotateY(160deg) scale(0.95, 1.06); }
+  96%     { transform: translate(-1%, -8%) rotate(0deg) rotateY(320deg) scale(1, 1); }
+  100%    { transform: translate(-4%, 0%) rotate(0deg) rotateY(360deg) scale(1.1, 0.9); }
+}
+
+/* Astroid Dodger: low gravity. A slow moon hop, robot moves, a turn while
+   floating, and a moonwalk glide. */
+@keyframes zeebFloat {
+  0%      { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
+  /* A big slow moon hop that hangs in the air, landing on beat 3. */
+  3.125%  { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
+  12.5%   { transform: translate(-4%, -15%) rotate(-7deg) rotateY(0deg) scale(0.96, 1.05); }
+  18.75%  { transform: translate(-5%, -13%) rotate(-3deg) rotateY(0deg) scale(1, 1); }
+  25%     { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.06, 0.94); }
+  /* Robot: snap to a pose right on each half beat, hold it, snap again. */
+  26%     { transform: translate(0%, 0%)  rotate(-9deg) rotateY(0deg) scale(1, 1); }
+  31.25%  { transform: translate(0%, 0%)  rotate(-9deg) rotateY(0deg) scale(1, 1); }
+  32.25%  { transform: translate(-5%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
+  37.5%   { transform: translate(-5%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
+  38.5%   { transform: translate(-6%, -5%) rotate(0deg) rotateY(0deg) scale(0.92, 1.1); }
+  43.75%  { transform: translate(-6%, -5%) rotate(0deg) rotateY(0deg) scale(0.92, 1.1); }
+  44.75%  { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.08, 0.92); }
+  50%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
+  /* Float up and turn slowly all the way around, then drift back down. */
+  56.25%  { transform: translate(-3%, -12%) rotate(0deg) rotateY(120deg) scale(1, 1); }
+  62.5%   { transform: translate(-4%, -15%) rotate(0deg) rotateY(240deg) scale(1, 1); }
+  68.75%  { transform: translate(-3%, -9%) rotate(0deg) rotateY(360deg) scale(1, 1); }
+  75%     { transform: translate(-3%, 0%) rotate(0deg) rotateY(360deg) scale(1.06, 0.94); }
+  /* Moonwalk: lean back and glide to the left, then glide home. */
+  78.125% { transform: translate(-3%, 0%) rotate(4deg) rotateY(360deg) scale(1, 1); }
+  87.5%   { transform: translate(-8%, 0%) rotate(4deg) rotateY(360deg) scale(1, 1); }
+  90.625% { transform: translate(-8%, 0%) rotate(-3deg) rotateY(360deg) scale(1, 1); }
+  96.875% { transform: translate(0%, 0%)  rotate(-3deg) rotateY(360deg) scale(1, 1); }
+  100%    { transform: translate(0%, 0%)  rotate(0deg) rotateY(360deg) scale(1, 1); }
+}
+
+/* Zeeb Islands: surfing. Crouch and carve left and right as the wave lifts
+   him, a hula wiggle, then a jump with a turn and a splashy landing. */
+@keyframes zeebSurf {
+  0%      { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
+  /* Surf: low and leaning left, up on the wave on the beat, low and leaning
+     right, up again. Twice. */
+  6.25%   { transform: translate(-1%, 0%) rotate(-9deg) rotateY(0deg) scale(1.08, 0.92); }
+  12.5%   { transform: translate(-5%, -8%) rotate(-4deg) rotateY(0deg) scale(0.96, 1.05); }
+  18.75%  { transform: translate(-6%, 0%) rotate(5deg) rotateY(0deg) scale(1.08, 0.92); }
+  25%     { transform: translate(0%, -6%) rotate(0deg) rotateY(0deg) scale(0.97, 1.04); }
+  31.25%  { transform: translate(-1%, 0%) rotate(-9deg) rotateY(0deg) scale(1.08, 0.92); }
+  37.5%   { transform: translate(-5%, -8%) rotate(-4deg) rotateY(0deg) scale(0.96, 1.05); }
+  43.75%  { transform: translate(-6%, 0%) rotate(5deg) rotateY(0deg) scale(1.08, 0.92); }
+  50%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
+  /* Hula wiggle: four little shakes a beat. */
+  53.125% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
+  56.25%  { transform: translate(-3%, 0%) rotate(4deg) rotateY(0deg) scale(1, 1); }
+  59.375% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
+  62.5%   { transform: translate(-3%, 0%) rotate(4deg) rotateY(0deg) scale(1, 1); }
+  65.625% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
+  68.75%  { transform: translate(-3%, 0%) rotate(4deg) rotateY(0deg) scale(1, 1); }
+  71.875% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
+  75%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
+  /* Crouch, jump and turn, land with a splash on beat 8, a little bounce. */
+  78.125% { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
+  84.375% { transform: translate(-4%, -15%) rotate(0deg) rotateY(200deg) scale(0.94, 1.08); }
+  87.5%   { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.12, 0.88); }
+  93.75%  { transform: translate(-1%, -5%) rotate(0deg) rotateY(360deg) scale(0.97, 1.03); }
+  100%    { transform: translate(0%, 0%)  rotate(0deg) rotateY(360deg) scale(1, 1); }
+}
+
+@keyframes sunPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
+@keyframes antSway {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+
+@keyframes waveOut {
+  0% { opacity: 0; transform: scale(0.86); }
+  18% { opacity: 1; }
+  60%, 100% { opacity: 0; transform: scale(1.14); }
+}
+
+@keyframes bars {
+  from { transform: scaleY(0.3); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes planetFloat {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(3px, -4px); }
+}
+
+@keyframes noteSway {
+  from { transform: translateX(-34%) rotate(-10deg); }
+  to { transform: translateX(34%) rotate(10deg); }
+}
+
+/* ─── Wide screens: radio on the left, songs on the right ─── */
+
+@media (min-width: 980px) and (min-height: 560px) {
+  /* The credit stays in view at the bottom of the radio's column, however far
+     the song list is scrolled. It shares the column's grid cell, so all three
+     parts are placed by name here (an unplaced one would be pushed aside). */
+  .left { grid-column: 1; grid-row: 1; }
+  .songs { grid-column: 2; grid-row: 1; }
+  .credit {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    margin: 0;
+    padding: 0 28px 12px;
+    text-align: left;
+    font-size: 15px;
+    line-height: 1.35;
+    text-shadow: 0 1px 3px rgba(8, 6, 30, 0.6);
+    pointer-events: none;
+  }
+
+  /* 84% leaves room beside the boombox for Zeeb on the left and the folded
+     antenna on the right, so neither runs off the column. The 472 is the
+     height of everything else in the column, credit included. */
+  :root { --w: min(46%, 700px, calc((100vh - 492px) / 1.169)); }
+
+  .page {
+    display: grid;
+    grid-template-columns: minmax(460px, 42%) minmax(0, 1fr);
+    max-width: 4400px;
+    margin: 0 auto;
+  }
+
+  .left {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    /* Bottom room for the credit pinned there. */
+    padding: 20px 28px 78px;
+  }
+
+  /* The backdrop fills the window; Planet Zeeb hangs in the column's corner. */
+  .scene { position: fixed; }
+  .planet {
+    left: auto;
+    right: 22px;
+    top: 18px;
+    width: clamp(70px, 5.4vw, 110px);
+  }
+
+  .masthead { padding: 0 0 4px; gap: 2px; }
+  .wordmark { font-size: clamp(70px, 6.4vw, 118px); }
+  .tagline { font-size: 22px; max-width: none; }
+
+  .stage {
+    position: static;
+    /* No layer of its own here, or the backdrop inside it would cover the
+       title above it. */
+    z-index: auto;
+    flex: 1;
+    align-content: center;
+    gap: clamp(14px, 3vh, 34px);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .deck { width: min(100%, 700px); gap: 14px 22px; }
+  .now-state { font-size: 21px; }
+  .now-title { font-size: clamp(30px, 2.5vw, 44px); }
+  .keys { gap: 16px; --key: 84px; }
+  .progress { height: 10px; }
+  .pops { position: static; grid-column: 1 / -1; padding: 0; background: none; font-size: 19px; text-align: left; }
+
+  .songs {
+    max-width: none;
+    margin: 0;
+    padding: 30px 34px 60px 10px;
+    columns: 440px 4;
+    column-gap: 30px;
+  }
+}
+
+@media (min-width: 1800px) and (min-height: 560px) {
+  .song { min-height: 84px; }
+  .song-title { font-size: 26px; }
+  .song-where { font-size: 20px; }
+  .song-time { font-size: 21px; }
+  .group-name { font-size: 34px; }
+}
+
+@media (min-width: 2560px) and (min-height: 560px) {
+  .page { grid-template-columns: minmax(460px, 34%) minmax(0, 1fr); }
+  .songs { padding-right: 48px; column-gap: 36px; }
+}
+
+/* ─── Phone turned sideways: same two columns, everything smaller ─── */
+
+@media (orientation: landscape) and (max-height: 559px) and (min-width: 600px) {
+  .credit { grid-column: 2; }
+
+  :root { --w: min(44%, calc((100vh - 168px) / 1.169)); }
+
+  .page {
+    display: grid;
+    grid-template-columns: minmax(300px, 46%) minmax(0, 1fr);
+  }
+
+  .left {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: 8px 14px 10px;
+    padding-left: max(14px, env(safe-area-inset-left));
+  }
+
+  .masthead {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    justify-items: start;
+    gap: 12px;
+    padding: 0;
+    text-align: left;
+  }
+  .scene { position: fixed; }
+  .planet { left: 8px; top: 62px; width: 44px; }
+
+  .back { min-height: 44px; padding: 6px 14px 6px 8px; font-size: 17px; }
+  .wordmark { font-size: 36px; }
+  .tagline { display: none; }
+
+  .stage {
+    position: static;
+    z-index: auto;
+    flex: 1;
+    align-content: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .now-title { font-size: 21px; }
+  .pops { display: none; }
+
+  .songs {
+    max-width: none;
+    margin: 0;
+    padding: 12px 16px 40px 6px;
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+}
+
+/* Too short to keep the radio pinned: let it scroll with the page. */
+@media (max-height: 559px) and (max-width: 599px) {
+  .stage { position: static; }
+}
+
+/* ─── Small phones ─── */
+
+@media (max-width: 420px) {
+  .group-head { padding: 12px 16px 10px; gap: 12px; }
+  .group-name { font-size: 26px; }
+  /* No room for the song count beside a two-word game name at this width. */
+  .group-count { display: none; }
+  .group-art { width: 46px; height: 46px; }
+  .song { padding: 10px 16px; gap: 12px; }
+  .song-title { font-size: 21px; }
+  .song-where { font-size: 17px; }
+}
+
+/* ─── Reduced motion ─── */
+
+/* A PC with Windows "Animation effects" turned off, or a phone set to reduce
+   motion, lands here. Everything on this page moves only after someone presses
+   play, and pause stops it, so Zeeb, the radio, the notes and the title still
+   move for them. Only the motion that fills the whole window holds still: the
+   rolling arcade floor and Planet Zeeb's drift here; in tunes.js the stars
+   and the ocean waves slow to a gentle drift (CALM_STARS, CALM_WAVES). */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-scene="space"] .planet,
+  .is-playing .arcade-floor {
+    animation: none;
+  }
+}

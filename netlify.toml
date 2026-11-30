@@ -2,6 +2,20 @@
   publish = "Public"
   command = ""
 
+# Everything on the site is Grace's original work. These labels say, in the
+# forms machines read, that it is not for AI training or text and data mining:
+# tdm-reservation is the W3C TDMRep opt-out (also in /.well-known/tdmrep.json),
+# noai / noimageai are the de facto no-AI labels, and noindex keeps it out of
+# search results (robots.txt already asks every crawler to stay out).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    tdm-reservation = "1"
+    X-Robots-Tag = "noindex, noai, noimageai"
+
+# Bots asking for a song file are turned away at the edge:
+# netlify/edge-functions/keep-songs-from-bots.js (its own config picks the paths).
+
 # Force redirect from Netlify subdomain to custom domain
 [[redirects]]
   from = "https://zeebgame.netlify.app/*"
@@ -49,6 +63,11 @@
 [[redirects]]
   from = "/robots.txt"
   to = "/robots.txt"
+  status = 200
+
+[[redirects]]
+  from = "/.well-known/tdmrep.json"
+  to = "/.well-known/tdmrep.json"
   status = 200
 
 # Homepage only

@@ -9,6 +9,11 @@
 !netlify.toml
 !.gitignore
 
+# Netlify edge functions (the rule that keeps bots off the song files)
+!netlify/
+!netlify/edge-functions/
+!netlify/edge-functions/*.js
+
 # OS files (always ignore even inside Public/)
 .DS_Store
 Thumbs.db

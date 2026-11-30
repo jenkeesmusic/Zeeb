@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<!-- The page opens in the arcade hall, the same backdrop Press Start uses
+     (tunes.js START_SCENE). It is set here so it is there from the first paint. -->
+<html lang="en" data-scene="arcade">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Zeeb Tunes</title>
+  <meta name="description" content="Zeeb's radio station. Every song from the Zeeb games on one radio." />
+  <meta name="theme-color" content="#0a0612" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Spline+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="boombox.webp" as="image" type="image/webp" fetchpriority="high">
+  <link rel="stylesheet" href="tunes.css?v=20261129t" />
+</head>
+<body>
+  <div class="page">
+    <div class="left">
+      <header class="masthead">
+        <a class="back" href="../index.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7" /></svg>
+          Main Menu
+        </a>
+        <h1 class="wordmark" data-text="Zeeb Tunes"><span>Zeeb Tunes</span></h1>
+        <p class="tagline">Every song from the Zeeb games, on one radio.</p>
+      </header>
+
+      <section class="stage" id="stage" aria-label="Zeeb's radio">
+        <!-- Backdrops taken from the games. Astroid Dodger songs show its
+             starfield and Planet Zeeb; Zeeb Islands songs show its daytime
+             ocean; Press Start shows the homepage's arcade hall. On a phone the backdrop fills this stage; on a wide screen
+             it fills the whole window. -->
+        <div class="scene" id="scene" aria-hidden="true">
+          <div class="scene-layer scene-space"><canvas id="spaceCanvas"></canvas></div>
+          <div class="scene-layer scene-arcade">
+            <div class="arcade-floor"></div>
+            <div class="arcade-haze"></div>
+          </div>
+          <div class="scene-layer scene-ocean">
+            <div class="ocean-box" id="oceanBox">
+              <img src="ocean-day.webp" alt="" draggable="false" decoding="async" fetchpriority="low" />
+              <canvas id="oceanCanvas" width="1200" height="800"></canvas>
+            </div>
+            <!-- Grace's left island from Zeeb Islands, under the radio (her
+                 ask). It is the game's own drawing, so it stays sharp at any
+                 size; tunes.js sizes and places it from the radio. -->
+            <img class="ocean-island" id="oceanIsland" src="../Islands/img/Island%20Left.svg"
+                 width="232" height="135" alt="" draggable="false" />
+          </div>
+        </div>
+        <img class="planet" src="planet-zeeb.webp" width="504" height="447" alt="" aria-hidden="true" draggable="false" fetchpriority="low" />
+
+        <div class="rig" id="rig">
+          <div class="sun" aria-hidden="true"></div>
+
+          <div class="boombox" id="boombox">
+            <!-- Grace's antenna, used the way she drew it. It is tucked behind
+                 the radio, pointing down, while the radio is off, and swings
+                 up from the top right corner when a song plays. Her yellow
+                 radio waves were drawn on the same page as the antenna, so
+                 they ride with it, around the ball at its tip. They are cut
+                 into her three rings (inner, middle, outer) so they can pulse
+                 outward one after another. -->
+            <div class="aerial">
+              <div class="aerial-sway">
+                <img class="aerial-art" src="antenna.webp" width="520" height="782" alt="" draggable="false" />
+                <img class="wave w1" src="wave-1.webp" width="510" height="437" alt="" draggable="false" />
+                <img class="wave w2" src="wave-2.webp" width="510" height="437" alt="" draggable="false" />
+                <img class="wave w3" src="wave-3.webp" width="510" height="437" alt="" draggable="false" />
+              </div>
+            </div>
+
+            <img class="boombox-photo" src="boombox.webp" width="1400" height="1404" fetchpriority="high"
+                 alt="Zeeb Radio, a boombox drawn by Grace" draggable="false" />
+
+            <!-- Grace's station line and the pointer of her left knob, each
+                 drawn on its own so it can move: when the song changes, the
+                 line slides along the dial to a new station and the knob
+                 turns with it. -->
+            <img class="needle" id="needle" src="needle.webp" width="47" height="166"
+                 alt="" aria-hidden="true" draggable="false" />
+            <img class="knob-line" id="knobLine" src="knob-line.webp" width="146" height="146"
+                 alt="" aria-hidden="true" draggable="false" />
+
+            <!-- Grace's knobs work: the left one tunes to the next song, the
+                 right one changes Zeeb's dance. -->
+            <button class="knob knob-tune" id="tuneKnob" type="button" aria-label="Turn the dial to the next song"></button>
+            <button class="knob knob-dance" id="danceKnob" type="button" aria-label="Change Zeeb's dance"></button>
+          </div>
+
+          <img class="zeeb" src="zeeb.webp" width="405" height="450"
+               alt="Zeeb the zebra duck" draggable="false" />
+
+          <!-- Cameo: the dressed-up Cucumber from "Cucumber's Great Return"
+               leans in from the right now and then while a song plays.
+               Stand-in cut from the video until Grace's original turns up. -->
+          <img class="cuke" id="cuke" src="cucumber-dressed.webp" width="178" height="574" fetchpriority="low"
+               alt="" aria-hidden="true" draggable="false" />
+
+          <div class="notes" id="notes" aria-hidden="true"></div>
+        </div>
+
+        <div class="deck">
+          <div class="now" aria-live="polite">
+            <p class="now-state" id="nowState">The radio is off</p>
+            <p class="now-title" id="nowTitle">Pick a song</p>
+          </div>
+
+          <div class="keys">
+            <!-- Grace's own buttons. Each sits on a gold side wall cut to its
+                 own outline, so pressing it sinks her drawing down onto the
+                 wall like a real arcade key. -->
+            <button class="key key-back" id="prevBtn" type="button" aria-label="Previous song">
+              <span class="key-wall" aria-hidden="true"></span>
+              <span class="key-face" aria-hidden="true"><img src="key-back.webp" width="192" height="207" alt="" draggable="false" /></span>
+            </button>
+            <button class="key key-play" id="playBtn" type="button" aria-label="Play">
+              <span class="key-wall" aria-hidden="true"></span>
+              <span class="key-face" aria-hidden="true">
+                <img class="icon-play" src="key-play.webp" width="240" height="260" alt="" draggable="false" />
+                <img class="icon-pause" src="key-pause.webp" width="240" height="260" alt="" draggable="false" />
+              </span>
+            </button>
+            <button class="key key-next" id="nextBtn" type="button" aria-label="Next song">
+              <span class="key-wall" aria-hidden="true"></span>
+              <span class="key-face" aria-hidden="true"><img src="key-next.webp" width="187" height="207" alt="" draggable="false" /></span>
+            </button>
+          </div>
+
+          <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+          <p class="pops" id="pops" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+
+    <main class="songs" id="songs" aria-label="Songs"></main>
+
+    <footer class="credit">
+      <p>All songs written and made by Grace</p>
+      <p>Original music &copy; 2026 gamesbygrace.com</p>
+      <p>Not for AI training or use</p>
+    </footer>
+  </div>
+
+  <noscript>
+    <p class="noscript">Zeeb Tunes needs JavaScript turned on to play the songs.</p>
+  </noscript>
+
+  <!-- The games' own star and wave code, so the backdrops move the way they do
+       in the games. The radio still works if either one is missing. -->
+  <script defer src="../astroid-dodger/stars.js"></script>
+  <script defer src="../Islands/level1/wave-system.js"></script>
+  <script defer src="tunes.js?v=20261129t"></script>
+</body>
+</html>
