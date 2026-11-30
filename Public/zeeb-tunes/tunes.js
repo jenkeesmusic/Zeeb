@@ -27,6 +27,9 @@
 // 'arcade' is the gamesbygrace.com homepage's arcade hall (all CSS).
 // A game with no scene keeps the plain blue page.
 //
+// A game's `dance` is the dance Zeeb does to its songs: 'arcade', 'float',
+// 'surf' or 'show' (the moves are in tunes.css).
+//
 // A game marked `cucumber: true` brings the dressed-up Cucumber: while one of
 // its songs plays, she leans in beside the radio now and then. Songs from any
 // other game never show her, even ones that share the same backdrop.
@@ -37,6 +40,7 @@
   const GROUPS = [
     {
       name: 'The Arcade',
+      dance: 'arcade',
       art: 'art-arcade.webp',
       scene: 'arcade',
       songs: [
@@ -45,6 +49,7 @@
     },
     {
       name: 'Astroid Dodger',
+      dance: 'float',
       art: 'art-astroid.webp',
       scene: 'space',
       songs: [
@@ -56,6 +61,7 @@
     },
     {
       name: 'Zeeb Islands',
+      dance: 'surf',
       art: 'art-islands.webp',
       scene: 'ocean',
       cucumber: true,
@@ -65,11 +71,12 @@
         { title: 'Zeeb Islands Level 1', where: 'Also in Zeeb Underwater', src: '../Islands/Audio/Zeeb Islands level 1.m4a', secs: 104.8, bpm: 110, beat1: 0.082 },
         { title: 'Zeeb Islands Level 2', where: '', src: '../Islands/Audio/Zeeb Islands level 2.m4a', secs: 61.2, bpm: 110, beat1: 0.076 },
         { title: 'Little Island of Zeeb', where: 'Coconut Island, and in Zeeb Underwater', src: '../Islands/Audio/Little Island of Zeeb.m4a', secs: 43.7, bpm: 110, beat1: 0.082 },
-        { title: 'The Battle of the Octopus', where: 'Level 4 boss battle', src: '../Islands/Audio/Zeeb Islands The battle of the Octopus.m4a', secs: 53.6, bpm: 110, beat1: 0.857 },
+        { title: 'The Battle of the Octopus', where: 'Level 4 boss battle', src: '../Islands/Audio/Zeeb Islands The battle of the Octopus.m4a', secs: 53.6, bpm: 110, beat1: 1.947 },
       ],
     },
     {
       name: 'The Zeeb Show',
+      dance: 'show',
       art: 'art-show.webp',
       songs: [
         { title: 'Underwater Living', where: '', src: '../zeeb-show/The Zeeb Show; Underwater Living.m4a', secs: 147.9, bpm: 80, beat1: 2.857 },
@@ -106,7 +113,7 @@
 
   const SONGS = [];
   GROUPS.forEach((group) => group.songs.forEach((song) => {
-    SONGS.push({ ...song, group: group.name, scene: group.scene || '', cucumber: Boolean(group.cucumber), rotation: song.rotation !== false, url: toUrl(song.src) });
+    SONGS.push({ ...song, group: group.name, scene: group.scene || '', cucumber: Boolean(group.cucumber), rotation: song.rotation !== false, dance: group.dance || 'arcade', url: toUrl(song.src) });
   }));
 
   const stage = document.getElementById('stage');
@@ -122,7 +129,7 @@
   const needle = document.getElementById('needle');
   const knobLine = document.getElementById('knobLine');
   const tuneKnob = document.getElementById('tuneKnob');
-  const danceKnob = document.getElementById('danceKnob');
+  const surpriseKnob = document.getElementById('surpriseKnob');
   // A PC with Windows "Animation effects" turned off, or a phone set to reduce
   // motion, reports this. Everything here moves only after someone presses
   // play, and pause stops it, so Zeeb, the radio and the notes dance for
@@ -320,6 +327,7 @@
       navigator.mediaSession.playbackState = state.on ? 'playing' : (song ? 'paused' : 'none');
     }
     tuneNeedle();
+    beatTick();
     if (playing) requestAnimationFrame(beatLock);
     syncNotes();
     syncCuke();
@@ -333,7 +341,10 @@
 
   // Every animation that moves to the music, and how many beats one round of
   // it lasts (tunes.css sets each duration from --beat).
-  const BEAT_CYCLES = { islandPulse: 2, bump: 1, zeebBop: 8, zeebFloat: 8, zeebSurf: 8, sunPulse: 2, antSway: 2, waveOut: 2, floorRoll: 1 };
+  const BEAT_CYCLES = {
+    islandPulse: 2, bump: 1, sunPulse: 2, antSway: 2, waveOut: 2, floorRoll: 1,
+    zeebArcade: 16, zeebFloat: 16, zeebSurf: 16, zeebShow: 16, zeebPulse: 1, zeebPulseSoft: 1,
+  };
   // The three rings of Grace's radio waves go out a quarter beat apart.
   const RIPPLE = { w1: 0, w2: 0.25, w3: 0.5 };
   const beatOf = (song) => 60 / ((song && song.bpm) || 110);
@@ -344,15 +355,41 @@
     stage.style.setProperty('--beat', `${beatOf(song).toFixed(4)}s`);
   }
 
+  // Where the music is right now, in seconds, steadier than audio.currentTime.
+  // Browsers update currentTime in small jumps (tens of milliseconds), so
+  // reading it raw would make the dance twitch. Each reading can only be late,
+  // never early, so the freshest of the recent readings is the true one: keep
+  // the smallest gap between the page clock and the music clock, and tell the
+  // time from the page clock.
+  // Readings in the first quarter second after the music starts or resumes
+  // are left out: the browser's clock can run ahead of the sound just then.
+  const heard = { gaps: [], since: 0 };
+  function hearClock() {
+    if (audio.paused || audio.seeking) return;
+    const now = performance.now();
+    if (now - heard.since < 250) return;
+    heard.gaps.push([now, now - audio.currentTime * 1000]);
+    while (heard.gaps.length > 30 || (heard.gaps.length && now - heard.gaps[0][0] > 2500)) heard.gaps.shift();
+  }
+  const resetClock = () => { heard.gaps.length = 0; heard.since = performance.now(); };
+  function musicTime() {
+    if (!heard.gaps.length) return audio.currentTime;
+    let gap = Infinity;
+    for (const g of heard.gaps) if (g[1] < gap) gap = g[1];
+    return (performance.now() - gap) / 1000;
+  }
+  ['seeking', 'seeked', 'pause', 'play', 'playing', 'waiting', 'emptied', 'ratechange'].forEach((type) => audio.addEventListener(type, resetClock));
+
   // Keep every beat animation on the song's beats. Each round starts on a
-  // bar's first beat (the song's beat1, plus whole bars), so Zeeb's eight-beat
-  // dance begins on a downbeat. Runs whenever the song plays on, a few times a
-  // second, and only nudges an animation that is more than 30 ms off.
+  // bar's first beat (the song's beat1, plus whole bars), so Zeeb's 16-beat
+  // dance begins on a downbeat. Runs many times a second while the song plays
+  // (beatTick) and nudges an animation that is more than 12 ms off.
   function beatLock() {
     if (state.phase !== 'playing' || state.index < 0) return;
+    hearClock();
     const song = SONGS[state.index];
     const beat = beatOf(song);
-    const beats = (audio.currentTime - (song.beat1 || 0)) / beat;
+    const beats = (musicTime() - (song.beat1 || 0)) / beat;
     for (const anim of stage.getAnimations({ subtree: true })) {
       const cycle = BEAT_CYCLES[anim.animationName];
       if (!cycle || anim.currentTime === null) continue;
@@ -364,43 +401,30 @@
       const now = ((anim.currentTime % length) + length) % length;
       let off = want - now;
       off -= Math.round(off / length) * length;
-      if (Math.abs(off) > 30) anim.currentTime += off;
+      if (Math.abs(off) > 12) anim.currentTime += off;
     }
   }
 
-  // Zeeb's dances. He does his game's dance unless the right knob picked
-  // another one; the pick lasts until a song from a different game comes on.
-  const DANCES = ['bop', 'float', 'surf'];
-  const DANCE_NAMES = { bop: 'Bop', float: 'Moon float', surf: 'Surf' };
-  const sceneDance = (song) => (song && song.scene === 'space' ? 'float' : song && song.scene === 'ocean' ? 'surf' : 'bop');
-  let dancePick = null;
-  let danceGroup = '';
+  // Check the beat ten times a second while a song plays.
+  let beatTimer = 0;
+  function beatTick() {
+    const playing = state.phase === 'playing' && !document.hidden;
+    if (playing && !beatTimer) beatTimer = setInterval(beatLock, 100);
+    if (!playing && beatTimer) { clearInterval(beatTimer); beatTimer = 0; }
+  }
+  document.addEventListener('visibilitychange', () => { resetClock(); beatTick(); });
 
+  // Zeeb does his section's dance (tunes.css picks it by data-dance).
   function syncDance() {
     const song = state.index >= 0 ? SONGS[state.index] : null;
-    if (song && song.group !== danceGroup) { danceGroup = song.group; dancePick = null; }
-    const dance = dancePick || sceneDance(song);
-    if (dancePick) stage.dataset.dance = dancePick; else delete stage.dataset.dance;
-    danceKnob.setAttribute('aria-label', `Change Zeeb's dance. Now: ${DANCE_NAMES[dance]}`);
+    stage.dataset.dance = song ? song.dance : 'arcade';
   }
 
-  function nextDance() {
-    const song = state.index >= 0 ? SONGS[state.index] : null;
-    const now = dancePick || sceneDance(song);
-    dancePick = DANCES[(DANCES.indexOf(now) + 1) % DANCES.length];
-    if (song) danceGroup = song.group;
-    syncDance();
-    requestAnimationFrame(beatLock);
-    // With the radio off he shows the pick with one little hop.
-    if (state.phase !== 'playing' && zeeb) {
-      zeeb.animate([
-        { transform: 'none' },
-        { transform: 'translate(-3%, 0) scale(1.08, 0.92)', offset: 0.2 },
-        { transform: 'translate(0, -12%) scale(0.96, 1.05)', offset: 0.55 },
-        { transform: 'translate(-3%, 0) scale(1.06, 0.94)', offset: 0.85 },
-        { transform: 'none' },
-      ], { duration: 520, easing: 'ease-out' });
-    }
+  // The right knob is the surprise knob: it spins the dial to a song picked
+  // by chance from the rotation, never the one that is on now.
+  function surpriseSong() {
+    const picks = SONGS.map((song, i) => i).filter((i) => SONGS[i].rotation && i !== state.index);
+    if (picks.length) start(picks[Math.floor(Math.random() * picks.length)]);
   }
 
   // The song title stays on one line, so nothing around it ever moves. A
@@ -676,11 +700,26 @@
     const rigBox = rig.getBoundingClientRect();
     const seatX = rigBox.left + rigBox.width / 2 - sceneBox.left;
     const seatY = rigBox.bottom - rigBox.height * 0.012 - sceneBox.top;
-    const fit = Math.max(w / OCEAN_W, h / OCEAN_H);
+    // On a phone the radio is pinned to the top and the songs scroll under it.
+    // There the ocean fills the whole window behind the title and the radio
+    // (tunes.css, ":root.pinned"), and only the part from the top of the
+    // screen down to the radio's buttons shows. So the picture is sized to
+    // cover the title and radio together, which keeps Grace's sun and clouds
+    // big behind the title, and it slides with the radio as the page scrolls.
+    const pinned = getComputedStyle(stage).position === 'sticky';
+    root.classList.toggle('pinned', pinned);
+    let fit = Math.max(w / OCEAN_W, h / OCEAN_H);
+    let showH = h;
+    if (pinned && scene.name === 'ocean') {
+      const head = document.querySelector('.masthead');
+      const fullH = (head ? head.offsetHeight : 0) + stage.offsetHeight;
+      fit = Math.max(w / OCEAN_W, fullH / OCEAN_H);
+      showH = stage.getBoundingClientRect().bottom - sceneBox.top;
+    }
     const bw = OCEAN_W * fit;
     const bh = OCEAN_H * fit;
     const wantTop = seatY - rigBox.height * 0.2 - HORIZON * bh;
-    const top = Math.min(0, Math.max(h - bh, wantTop));
+    const top = Math.min(0, Math.max(showH - bh, wantTop));
     oceanBox.style.width = `${bw.toFixed(1)}px`;
     oceanBox.style.height = `${bh.toFixed(1)}px`;
     oceanBox.style.left = `${((w - bw) / 2).toFixed(1)}px`;
@@ -766,6 +805,13 @@
   window.addEventListener('resize', sizeScenes);
   document.addEventListener('visibilitychange', syncScene);
 
+  // Phone ocean: keep the horizon by the radio while the page scrolls.
+  let scrollFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (scrollFrame || scene.name !== 'ocean' || !root.classList.contains('pinned')) return;
+    scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; sizeScenes(); });
+  }, { passive: true });
+
   /* ------------------------------------------------------------ controls */
 
   playBtn.addEventListener('click', toggle);
@@ -774,7 +820,7 @@
   // tap and keyboard presses never do, so the pressed look is a class too.
   // A tap held for less than a frame still shows the press for a moment.
   tuneKnob.addEventListener('click', () => step(1));
-  danceKnob.addEventListener('click', nextDance);
+  surpriseKnob.addEventListener('click', surpriseSong);
 
   document.querySelectorAll('.key, .knob').forEach((key) => {
     let downAt = 0;

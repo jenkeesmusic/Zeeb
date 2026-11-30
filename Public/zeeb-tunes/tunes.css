@@ -180,6 +180,37 @@ img { -webkit-touch-callout: none; }
   pointer-events: none;
 }
 
+/* Phone, Zeeb Islands songs. (tunes.js adds "pinned" to <html> whenever the
+   radio is the kind that pins to the top of the screen.) The ocean is no
+   longer a short strip around the radio: it fills the window behind the
+   title and the radio. The clip keeps it from showing below the radio, where
+   the song list scrolls, and the page below is the color of the deep water
+   so the sea seems to carry on under the list. */
+:root.pinned[data-scene="ocean"] { --field: #3b7bd0; }
+:root.pinned[data-scene="ocean"] .scene { position: fixed; }
+:root.pinned[data-scene="ocean"] .masthead { position: relative; z-index: 6; }
+/* Grace's sun now sits behind the title; a dark edge keeps the small white
+   line readable on its yellow. */
+:root.pinned[data-scene="ocean"] .tagline {
+  text-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(0, 0, 0, 0.6);
+}
+:root.pinned[data-scene="ocean"] .stage {
+  background: none;
+  border-bottom-color: transparent;
+  clip-path: inset(-300vh 0 0 0);
+}
+:root.pinned[data-scene="ocean"] .stage::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 48px;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgba(59, 123, 208, 0), #3b7bd0);
+  pointer-events: none;
+}
+
 .scene-layer {
   position: absolute;
   inset: 0;
@@ -384,7 +415,7 @@ img { -webkit-touch-callout: none; }
 }
 
 /* Grace's two knobs are buttons: the left one tunes to the next song (its
-   pointer turns), the right one changes Zeeb's dance. Each button is a round
+   pointer turns), the right one jumps to a surprise song. Each button is a round
    spot over its knob, a bit bigger than the knob so a finger finds it, and
    no bigger than half the gap between them. Nothing is drawn over her knobs
    until a finger or the mouse is on them: then a soft light ring shows. */
@@ -403,7 +434,7 @@ img { -webkit-touch-callout: none; }
   -webkit-tap-highlight-color: transparent;
 }
 .knob-tune { left: 43.73%; top: 86.52%; }
-.knob-dance { left: 54.88%; top: 86.6%; }
+.knob-surprise { left: 54.88%; top: 86.6%; }
 .knob::after {
   content: "";
   position: absolute;
@@ -926,17 +957,15 @@ img { -webkit-touch-callout: none; }
    The radio bumps every beat, the antenna and the sun sway every two, the
    waves ripple out every two, and the arcade floor rolls one line a beat. */
 .stage { --beat: 0.5455s; }
-.is-playing .boombox { animation: bump var(--beat) cubic-bezier(0.3, 0, 0.4, 1) infinite; }
-/* Zeeb dances. Each dance is eight beats long, so his moves land on the
-   song's beats. Each game has its own dance, and the right knob on the radio
-   picks another one (data-dance). When the music stops, tunes.js eases him
-   back to standing. */
-.is-playing .zeeb { animation: zeebBop calc(var(--beat) * 8) ease-in-out infinite; }
-:root[data-scene="space"] .is-playing .zeeb { animation-name: zeebFloat; }
-:root[data-scene="ocean"] .is-playing .zeeb { animation-name: zeebSurf; }
-.stage[data-dance="bop"].is-playing .zeeb { animation-name: zeebBop; }
-.stage[data-dance="float"].is-playing .zeeb { animation-name: zeebFloat; }
-.stage[data-dance="surf"].is-playing .zeeb { animation-name: zeebSurf; }
+.is-playing .boombox { animation: bump var(--beat) linear infinite; }
+/* Zeeb dances. Each section of the song list has its own dance, 16 beats
+   (four bars) long, with a one-beat pulse under it; tunes.js names the
+   section's dance in data-dance. When
+   the music stops, tunes.js eases him back to standing. */
+.is-playing .zeeb { animation: zeebArcade calc(var(--beat) * 16) linear infinite, zeebPulse var(--beat) linear infinite; }
+.stage[data-dance="float"].is-playing .zeeb { animation-name: zeebFloat, zeebPulseSoft; }
+.stage[data-dance="surf"].is-playing .zeeb { animation-name: zeebSurf, zeebPulse; }
+.stage[data-dance="show"].is-playing .zeeb { animation-name: zeebShow, zeebPulse; }
 .is-playing .sun { animation: sunPulse calc(var(--beat) * 2) ease-in-out infinite; }
 .is-playing .aerial-sway { animation: antSway calc(var(--beat) * 2) ease-in-out infinite; }
 .is-playing .wave { animation: waveOut calc(var(--beat) * 2) ease-out infinite; }
@@ -944,117 +973,166 @@ img { -webkit-touch-callout: none; }
 .song.is-playing .bars i:nth-child(2) { animation-duration: 0.47s; animation-delay: -0.2s; }
 .song.is-playing .bars i:nth-child(3) { animation-duration: 0.55s; animation-delay: -0.35s; }
 
+/* The radio's speakers kick ON the beat: biggest at the beat itself, back to
+   rest a third of a beat later, and a quick swell into the next one. */
 @keyframes bump {
-  0%, 100% { transform: scale(1); }
-  16% { transform: scale(1.018, 1.03); }
+  0%, 100% { transform: scale(1.02, 1.034); animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1); }
+  34% { transform: scale(1); animation-timing-function: linear; }
+  86% { transform: scale(1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
 }
 
-/* Zeeb's dances.
-   Every step lists the same four moves in the same order, even when a move is
-   not used, so the browser can blend each one smoothly into the next step:
-     translate  where he is: sideways in parts of his width, up in parts of
-                his height (minus is left, and minus is up)
-     rotate     leaning over on his feet (minus leans left)
-     rotateY    turning around (360deg is one whole turn)
-     scale      squashed wide and short, or stretched thin and tall
+/* Zeeb's dances. GENERATED: the moves are written beat by beat in
+   docs/zeeb-tunes/make_dances.py in the Zeeb folder (Dropbox only, not on the site);
+   edit a move there and regenerate, or edit a line here by hand: the comment
+   on each line says which beat it lands on.
+   Each dance is 16 beats, four bars, and every line is the pose he is in ON
+   that moment, so landings, leans and snaps fall exactly on beats (or on half
+   beats; The Zeeb Show swings, so its lifts sit two thirds of the way along).
+   Every step lists the same four moves in the same order so the browser can
+   blend them: translate (sideways in parts of his width, up in parts of his
+   height; minus is left and up), rotate (leaning; minus is left), rotateY
+   (turning around), scale (squash and stretch).
    He is as big as the radio and stands right beside it, so he dances in his
-   own spot: hops go no higher than 15% of his height, steps sideways go left
-   (away from the radio) by 8% of his width at most, and every lean to the
-   right or squash out wide comes with a small step left, so he never touches
-   the radio. One beat is 12.5%, and the big moments (landings, squashes,
-   leans, robot snaps) sit on beats or half beats so they hit with the music. */
+   own spot: hops go no higher than 15% of his height, steps go left by 8% at
+   most, and every lean to the right comes with a step left. */
 
-/* The plain blue page and the Arcade: two hops, rock left and right, squash
-   and stretch, a wiggle, then a jump with a full turn. It starts squashed,
-   because the jump at the end lands on the next bar's first beat. */
-@keyframes zeebBop {
-  /* Two hops: he lands squashed on beats 1, 2 and 3, up in the air between. */
-  0%      { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
-  6.25%   { transform: translate(0%, -15%) rotate(0deg) rotateY(0deg) scale(0.95, 1.07); }
-  12.5%   { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
-  18.75%  { transform: translate(-4%, -13%) rotate(-6deg) rotateY(0deg) scale(0.95, 1.07); }
-  25%     { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.08, 0.92); }
-  /* Rock over to the left, dip in the middle on beat 4, rock to the right. */
-  31.25%  { transform: translate(-3%, 0%) rotate(-10deg) rotateY(0deg) scale(1, 1); }
-  37.5%   { transform: translate(-5%, 0%) rotate(0deg) rotateY(0deg) scale(1.06, 0.94); }
-  43.75%  { transform: translate(-5%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
-  /* Squash down low on beats 5 and 6, stretch up tall between. */
-  50%     { transform: translate(-5%, 0%) rotate(0deg) rotateY(0deg) scale(1.12, 0.84); }
-  56.25%  { transform: translate(0%, -4%) rotate(0deg) rotateY(0deg) scale(0.88, 1.14); }
-  62.5%   { transform: translate(-5%, 0%) rotate(0deg) rotateY(0deg) scale(1.12, 0.84); }
-  68.75%  { transform: translate(0%, -4%) rotate(0deg) rotateY(0deg) scale(0.88, 1.14); }
-  75%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
-  /* A quick wiggle on quarter beats. */
-  78.125% { transform: translate(-2%, 0%) rotate(-8deg) rotateY(0deg) scale(1, 1); }
-  81.25%  { transform: translate(-4%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
-  84.375% { transform: translate(-2%, 0%) rotate(-8deg) rotateY(0deg) scale(1, 1); }
-  /* Crouch on beat 8, jump and turn all the way around, and land on beat 1. */
-  87.5%   { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
-  92%     { transform: translate(-2%, -15%) rotate(0deg) rotateY(160deg) scale(0.95, 1.06); }
-  96%     { transform: translate(-1%, -8%) rotate(0deg) rotateY(320deg) scale(1, 1); }
-  100%    { transform: translate(-4%, 0%) rotate(0deg) rotateY(360deg) scale(1.1, 0.9); }
+/* The pulse under every dance: a small squash ON each beat, a spring up
+   between beats. It uses `scale` and `translate`, which stack with the
+   dance's `transform`. The soft one is for floating in space. */
+@keyframes zeebPulse {
+  0%, 100% { scale: 1.035 0.95; translate: -1.5% 0; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  42%      { scale: 0.985 1.022; translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.45); }
+}
+@keyframes zeebPulseSoft {
+  0%, 100% { scale: 1.02 0.972; translate: -1% 0; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  45%      { scale: 0.992 1.012; translate: 0 0; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.45); }
 }
 
-/* Astroid Dodger: low gravity. A slow moon hop, robot moves, a turn while
-   floating, and a moonwalk glide. */
+/* The Arcade: 8-bit. Sprite side-steps that snap on the beat, platform
+   hops, a quick about-face, power-up pops, a coin jump with a spin, and a
+   victory wiggle. */
+@keyframes zeebArcade {
+  0%        { transform: translate(0%, 0%) rotate(0deg) rotateY(0deg) scale(1, 1); animation-timing-function: linear; }  /* beat 1 */
+  5%        { transform: translate(0%, 0%) rotate(0deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  6.25%     { transform: translate(-7%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: linear; }  /* beat 2 */
+  11.25%    { transform: translate(-7%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  12.5%     { transform: translate(-4%, 0%) rotate(6deg) rotateY(0deg) scale(1, 1); animation-timing-function: linear; }  /* beat 3 */
+  17.5%     { transform: translate(-4%, 0%) rotate(6deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  18.75%    { transform: translate(-7%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: linear; }  /* beat 4 */
+  23.75%    { transform: translate(-7%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  25%       { transform: translate(0%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 5 */
+  28.125%   { transform: translate(-1%, -14%) rotate(0deg) rotateY(0deg) scale(0.95, 1.07); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  31.25%    { transform: translate(-2%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 6 */
+  34.375%   { transform: translate(-3%, -14%) rotate(0deg) rotateY(0deg) scale(0.95, 1.07); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  37.5%     { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: linear; }  /* beat 7 */
+  42.5%     { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  43.75%    { transform: translate(-4%, 0%) rotate(0deg) rotateY(180deg) scale(1, 1); animation-timing-function: linear; }  /* beat 8 */
+  48.75%    { transform: translate(-4%, 0%) rotate(0deg) rotateY(180deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  50%       { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.9, 1.14); animation-timing-function: linear; }  /* beat 9 */
+  55%       { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.9, 1.14); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  56.25%    { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.14, 0.86); animation-timing-function: linear; }  /* beat 10 */
+  61.25%    { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.14, 0.86); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  62.5%     { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.9, 1.14); animation-timing-function: linear; }  /* beat 11 */
+  67.5%     { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.9, 1.14); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  68.75%    { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.14, 0.86); animation-timing-function: linear; }  /* beat 12 */
+  73.75%    { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.14, 0.86); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  75%       { transform: translate(-4%, 0%) rotate(0deg) rotateY(360deg) scale(1.12, 0.86); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 13 */
+  81.25%    { transform: translate(-3%, -15%) rotate(0deg) rotateY(540deg) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }  /* beat 14 */
+  87.5%     { transform: translate(-4%, 0%) rotate(0deg) rotateY(720deg) scale(1.14, 0.86); animation-timing-function: ease-in-out; }  /* beat 15 */
+  90.625%   { transform: translate(-2%, 0%) rotate(-8deg) rotateY(720deg) scale(1, 1); animation-timing-function: ease-in-out; }
+  93.75%    { transform: translate(-4%, 0%) rotate(6deg) rotateY(720deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 16 */
+  96.875%   { transform: translate(-2%, 0%) rotate(-8deg) rotateY(720deg) scale(1, 1); animation-timing-function: ease-in-out; }
+  100%      { transform: translate(0%, 0%) rotate(0deg) rotateY(720deg) scale(1, 1); }
+}
+
+/* Astroid Dodger: low gravity. A slow hop that hangs for a whole bar with
+   a tilt on every beat, robot poses, a slow turn while floating, and a
+   moonwalk that glides one step a beat. */
 @keyframes zeebFloat {
-  0%      { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
-  /* A big slow moon hop that hangs in the air, landing on beat 3. */
-  3.125%  { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
-  12.5%   { transform: translate(-4%, -15%) rotate(-7deg) rotateY(0deg) scale(0.96, 1.05); }
-  18.75%  { transform: translate(-5%, -13%) rotate(-3deg) rotateY(0deg) scale(1, 1); }
-  25%     { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.06, 0.94); }
-  /* Robot: snap to a pose right on each half beat, hold it, snap again. */
-  26%     { transform: translate(0%, 0%)  rotate(-9deg) rotateY(0deg) scale(1, 1); }
-  31.25%  { transform: translate(0%, 0%)  rotate(-9deg) rotateY(0deg) scale(1, 1); }
-  32.25%  { transform: translate(-5%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
-  37.5%   { transform: translate(-5%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); }
-  38.5%   { transform: translate(-6%, -5%) rotate(0deg) rotateY(0deg) scale(0.92, 1.1); }
-  43.75%  { transform: translate(-6%, -5%) rotate(0deg) rotateY(0deg) scale(0.92, 1.1); }
-  44.75%  { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.08, 0.92); }
-  50%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
-  /* Float up and turn slowly all the way around, then drift back down. */
-  56.25%  { transform: translate(-3%, -12%) rotate(0deg) rotateY(120deg) scale(1, 1); }
-  62.5%   { transform: translate(-4%, -15%) rotate(0deg) rotateY(240deg) scale(1, 1); }
-  68.75%  { transform: translate(-3%, -9%) rotate(0deg) rotateY(360deg) scale(1, 1); }
-  75%     { transform: translate(-3%, 0%) rotate(0deg) rotateY(360deg) scale(1.06, 0.94); }
-  /* Moonwalk: lean back and glide to the left, then glide home. */
-  78.125% { transform: translate(-3%, 0%) rotate(4deg) rotateY(360deg) scale(1, 1); }
-  87.5%   { transform: translate(-8%, 0%) rotate(4deg) rotateY(360deg) scale(1, 1); }
-  90.625% { transform: translate(-8%, 0%) rotate(-3deg) rotateY(360deg) scale(1, 1); }
-  96.875% { transform: translate(0%, 0%)  rotate(-3deg) rotateY(360deg) scale(1, 1); }
-  100%    { transform: translate(0%, 0%)  rotate(0deg) rotateY(360deg) scale(1, 1); }
+  0%        { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 1 */
+  6.25%     { transform: translate(-4%, -11%) rotate(-8deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 2 */
+  12.5%     { transform: translate(-5%, -15%) rotate(6deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 3 */
+  18.75%    { transform: translate(-4%, -11%) rotate(-8deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }  /* beat 4 */
+  25%       { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: linear; }  /* beat 5 */
+  30%       { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  31.25%    { transform: translate(0%, 0%) rotate(-9deg) rotateY(0deg) scale(1, 1); animation-timing-function: linear; }  /* beat 6 */
+  36.25%    { transform: translate(0%, 0%) rotate(-9deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  37.5%     { transform: translate(-5%, 0%) rotate(6deg) rotateY(0deg) scale(1, 1); animation-timing-function: linear; }  /* beat 7 */
+  42.5%     { transform: translate(-5%, 0%) rotate(6deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  43.75%    { transform: translate(-6%, -5%) rotate(0deg) rotateY(0deg) scale(0.92, 1.1); animation-timing-function: linear; }  /* beat 8 */
+  48.75%    { transform: translate(-6%, -5%) rotate(0deg) rotateY(0deg) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  50%       { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 9 */
+  56.25%    { transform: translate(-3%, -10%) rotate(0deg) rotateY(40deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 10 */
+  62.5%     { transform: translate(-4%, -15%) rotate(0deg) rotateY(180deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 11 */
+  68.75%    { transform: translate(-3%, -10%) rotate(0deg) rotateY(320deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }  /* beat 12 */
+  75%       { transform: translate(-3%, 0%) rotate(0deg) rotateY(360deg) scale(1.08, 0.92); animation-timing-function: ease-in-out; }  /* beat 13 */
+  81.25%    { transform: translate(-6%, 0%) rotate(4deg) rotateY(360deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 14 */
+  87.5%     { transform: translate(-8%, 0%) rotate(4deg) rotateY(360deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 15 */
+  93.75%    { transform: translate(-4%, 0%) rotate(-4deg) rotateY(360deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 16 */
+  100%      { transform: translate(-3%, 0%) rotate(0deg) rotateY(360deg) scale(1.1, 0.9); }
 }
 
-/* Zeeb Islands: surfing. Crouch and carve left and right as the wave lifts
-   him, a hula wiggle, then a jump with a turn and a splashy landing. */
+/* Zeeb Islands: surfing. Carve low to one side and rise on the wave, each
+   on its beat; a hula shake on the half beats; then a big ride over the top
+   with a turn and a splashy landing. */
 @keyframes zeebSurf {
-  0%      { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
-  /* Surf: low and leaning left, up on the wave on the beat, low and leaning
-     right, up again. Twice. */
-  6.25%   { transform: translate(-1%, 0%) rotate(-9deg) rotateY(0deg) scale(1.08, 0.92); }
-  12.5%   { transform: translate(-5%, -8%) rotate(-4deg) rotateY(0deg) scale(0.96, 1.05); }
-  18.75%  { transform: translate(-6%, 0%) rotate(5deg) rotateY(0deg) scale(1.08, 0.92); }
-  25%     { transform: translate(0%, -6%) rotate(0deg) rotateY(0deg) scale(0.97, 1.04); }
-  31.25%  { transform: translate(-1%, 0%) rotate(-9deg) rotateY(0deg) scale(1.08, 0.92); }
-  37.5%   { transform: translate(-5%, -8%) rotate(-4deg) rotateY(0deg) scale(0.96, 1.05); }
-  43.75%  { transform: translate(-6%, 0%) rotate(5deg) rotateY(0deg) scale(1.08, 0.92); }
-  50%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
-  /* Hula wiggle: four little shakes a beat. */
-  53.125% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
-  56.25%  { transform: translate(-3%, 0%) rotate(4deg) rotateY(0deg) scale(1, 1); }
-  59.375% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
-  62.5%   { transform: translate(-3%, 0%) rotate(4deg) rotateY(0deg) scale(1, 1); }
-  65.625% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
-  68.75%  { transform: translate(-3%, 0%) rotate(4deg) rotateY(0deg) scale(1, 1); }
-  71.875% { transform: translate(-5%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); }
-  75%     { transform: translate(0%, 0%)  rotate(0deg) rotateY(0deg) scale(1, 1); }
-  /* Crouch, jump and turn, land with a splash on beat 8, a little bounce. */
-  78.125% { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.1, 0.9); }
-  84.375% { transform: translate(-4%, -15%) rotate(0deg) rotateY(200deg) scale(0.94, 1.08); }
-  87.5%   { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.12, 0.88); }
-  93.75%  { transform: translate(-1%, -5%) rotate(0deg) rotateY(360deg) scale(0.97, 1.03); }
-  100%    { transform: translate(0%, 0%)  rotate(0deg) rotateY(360deg) scale(1, 1); }
+  0%        { transform: translate(0%, 0%) rotate(0deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 1 */
+  6.25%     { transform: translate(-2%, 0%) rotate(-10deg) rotateY(0deg) scale(1.08, 0.92); animation-timing-function: ease-in-out; }  /* beat 2 */
+  12.5%     { transform: translate(-5%, -9%) rotate(-3deg) rotateY(0deg) scale(0.96, 1.05); animation-timing-function: ease-in-out; }  /* beat 3 */
+  18.75%    { transform: translate(-6%, 0%) rotate(7deg) rotateY(0deg) scale(1.08, 0.92); animation-timing-function: ease-in-out; }  /* beat 4 */
+  25%       { transform: translate(-2%, -7%) rotate(0deg) rotateY(0deg) scale(0.97, 1.04); animation-timing-function: ease-in-out; }  /* beat 5 */
+  31.25%    { transform: translate(-2%, 0%) rotate(-10deg) rotateY(0deg) scale(1.08, 0.92); animation-timing-function: ease-in-out; }  /* beat 6 */
+  37.5%     { transform: translate(-5%, -9%) rotate(-3deg) rotateY(0deg) scale(0.96, 1.05); animation-timing-function: ease-in-out; }  /* beat 7 */
+  43.75%    { transform: translate(-6%, 0%) rotate(7deg) rotateY(0deg) scale(1.08, 0.92); animation-timing-function: ease-in-out; }  /* beat 8 */
+  50%       { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 9 */
+  53.125%   { transform: translate(-3%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }
+  56.25%    { transform: translate(-5%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 10 */
+  59.375%   { transform: translate(-3%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }
+  62.5%     { transform: translate(-5%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 11 */
+  65.625%   { transform: translate(-3%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }
+  68.75%    { transform: translate(-5%, 0%) rotate(-7deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }  /* beat 12 */
+  71.875%   { transform: translate(-3%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: ease-in-out; }
+  75%       { transform: translate(-4%, 0%) rotate(0deg) rotateY(0deg) scale(1.12, 0.86); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 13 */
+  81.25%    { transform: translate(-4%, -15%) rotate(0deg) rotateY(180deg) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }  /* beat 14 */
+  87.5%     { transform: translate(-5%, 0%) rotate(0deg) rotateY(360deg) scale(1.14, 0.86); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 15 */
+  90.625%   { transform: translate(-2%, -6%) rotate(0deg) rotateY(360deg) scale(0.97, 1.03); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  93.75%    { transform: translate(-3%, 0%) rotate(0deg) rotateY(360deg) scale(1.06, 0.94); animation-timing-function: ease-in-out; }  /* beat 16 */
+  100%      { transform: translate(0%, 0%) rotate(0deg) rotateY(360deg) scale(1, 1); }
+}
+
+/* The Zeeb Show: a show tune two-step with swing. Step and lean on each
+   beat with a little lift on the swung off-beat (two thirds of the way to
+   the next beat), a slow twirl, a ta-da, and two bows. */
+@keyframes zeebShow {
+  0%        { transform: translate(0%, 0%) rotate(0deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 1 */
+  4.1667%   { transform: translate(-3.5%, -5%) rotate(-3deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  6.25%     { transform: translate(-7%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 2 */
+  10.4167%  { transform: translate(-6.5%, -5%) rotate(-0.5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  12.5%     { transform: translate(-6%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 3 */
+  16.6667%  { transform: translate(-3.5%, -5%) rotate(0.5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  18.75%    { transform: translate(-1%, 0%) rotate(-4deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 4 */
+  22.9167%  { transform: translate(-3%, -5%) rotate(0.5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  25%       { transform: translate(-4%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 5 */
+  29.1667%  { transform: translate(-5.5%, -5%) rotate(-0.5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  31.25%    { transform: translate(-7%, 0%) rotate(-6deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 6 */
+  35.4167%  { transform: translate(-6.5%, -5%) rotate(-0.5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  37.5%     { transform: translate(-6%, 0%) rotate(5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 7 */
+  41.6667%  { transform: translate(-3.5%, -5%) rotate(0.5deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  43.75%    { transform: translate(-1%, 0%) rotate(-4deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 8 */
+  47.9167%  { transform: translate(-2%, -5%) rotate(-2deg) rotateY(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }
+  50%       { transform: translate(-3%, 0%) rotate(0deg) rotateY(0deg) scale(1.08, 0.92); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }  /* beat 9 */
+  56.25%    { transform: translate(-3%, -6%) rotate(0deg) rotateY(120deg) scale(1, 1); animation-timing-function: linear; }  /* beat 10 */
+  62.5%     { transform: translate(-4%, -7%) rotate(0deg) rotateY(240deg) scale(1, 1); animation-timing-function: linear; }  /* beat 11 */
+  68.75%    { transform: translate(-3%, -6%) rotate(0deg) rotateY(360deg) scale(1, 1); animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.35); }  /* beat 12 */
+  75%       { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.9, 1.14); animation-timing-function: linear; }  /* beat 13 */
+  78.75%    { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.9, 1.14); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  81.25%    { transform: translate(-5%, 0%) rotate(-12deg) rotateY(360deg) scale(1.12, 0.84); animation-timing-function: linear; }  /* beat 14 */
+  85%       { transform: translate(-5%, 0%) rotate(-12deg) rotateY(360deg) scale(1.12, 0.84); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  87.5%     { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.94, 1.08); animation-timing-function: linear; }  /* beat 15 */
+  91.25%    { transform: translate(-2%, 0%) rotate(0deg) rotateY(360deg) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  93.75%    { transform: translate(-5%, 0%) rotate(-12deg) rotateY(360deg) scale(1.12, 0.84); animation-timing-function: linear; }  /* beat 16 */
+  97.5%     { transform: translate(-5%, 0%) rotate(-12deg) rotateY(360deg) scale(1.12, 0.84); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.5); }
+  100%      { transform: translate(0%, 0%) rotate(0deg) rotateY(360deg) scale(1, 1); }
 }
 
 @keyframes sunPulse {
