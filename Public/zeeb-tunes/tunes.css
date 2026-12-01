@@ -19,12 +19,14 @@
   --field: var(--tub);
 }
 
+/* On a phone the backdrop picture ends under the radio, and the song list
+   carries on in the color the picture ends with: the dark of space, the
+   arcade hall's floor (menu.css --hall-3), the deep water of the Islands sea.
+   Wide screens, where the picture fills the window, set their own colors in
+   their blocks below. */
 :root[data-scene="space"] { --field: #000000; }
-/* The arcade hall's darkest purple, from the homepage (menu.css --hall-1). */
-:root[data-scene="arcade"] { --field: #0a0612; }
-/* The blue at the very top of the Islands sky, so on a phone the title above
-   the radio runs into the sky with no seam. */
-:root[data-scene="ocean"] { --field: #0666f8; }
+:root[data-scene="arcade"] { --field: #1b0b38; }
+:root[data-scene="ocean"] { --field: #3b7bd0; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -66,6 +68,10 @@ img { -webkit-touch-callout: none; }
 /* ─── Masthead ─── */
 
 .masthead {
+  /* Above the backdrop, which reaches up behind the title from the radio's
+     box below (.scene). */
+  position: relative;
+  z-index: 6;
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -158,11 +164,11 @@ img { -webkit-touch-callout: none; }
   display: grid;
   justify-items: center;
   gap: 10px;
-  /* Top room for the radio waves at the antenna tip when the stage is pinned. */
-  padding: 18px 16px 12px;
-  background: var(--field);
-  transition: background-color 0.7s ease;
-  border-bottom: 3px solid var(--ink);
+  /* Top room for the radio waves at the antenna tip when the stage is pinned.
+     Bottom room for the strip where the songs fade out (.stage::after). */
+  padding: 18px 16px 26px;
+  /* No color of its own: the backdrop (.scene) is what you see behind the
+     radio, and it is also what hides the songs that scroll under it. */
   user-select: none;
   -webkit-user-select: none;
 }
@@ -170,45 +176,59 @@ img { -webkit-touch-callout: none; }
 /* ─── Game backdrops ───
    Astroid Dodger songs: the game's starfield and Planet Zeeb.
    Zeeb Islands songs: the game's daytime sky, sun and islands, with its waves.
-   Each one fades in while a song from that game is the one picked. */
+   Press Start, and the page before any song: the homepage's arcade hall.
+   Each one fades in while a song from that game is the one picked.
+
+   Phones: the backdrop is one picture behind the title and the radio
+   together. Its box hangs from the radio's box and reaches up over the title
+   (--head is the title's height, set by tunes.js), so it moves with the radio
+   by itself: it scrolls with the page, and stays when the radio is pinned.
+   Its own color is the page color, so a song with no backdrop still hides
+   the songs that scroll under the pinned radio.
+
+   The radio's box must stay "positioned" (sticky or relative, never static)
+   for this to hold. With a static box the backdrop slides out behind it and
+   the box shows as a plain block of color, which is what Grace saw on her
+   phone on 2026-11-29. Wide screens are the exception: there the backdrop is
+   fixed to the window and the box has no color or layer at all. */
 
 .scene {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--head, 200px));
+  /* Stops short of the box's bottom edge, where the songs fade out. */
+  bottom: 16px;
   z-index: -1;
   overflow: hidden;
+  background: var(--field);
+  transition: background-color 0.7s ease;
   pointer-events: none;
 }
 
-/* Phone, Zeeb Islands songs. (tunes.js adds "pinned" to <html> whenever the
-   radio is the kind that pins to the top of the screen.) The ocean is no
-   longer a short strip around the radio: it fills the window behind the
-   title and the radio. The clip keeps it from showing below the radio, where
-   the song list scrolls, and the page below is the color of the deep water
-   so the sea seems to carry on under the list. */
-:root.pinned[data-scene="ocean"] { --field: #3b7bd0; }
-:root.pinned[data-scene="ocean"] .scene { position: fixed; }
-:root.pinned[data-scene="ocean"] .masthead { position: relative; z-index: 6; }
-/* Grace's sun now sits behind the title; a dark edge keeps the small white
-   line readable on its yellow. */
-:root.pinned[data-scene="ocean"] .tagline {
-  text-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(0, 0, 0, 0.6);
-}
-:root.pinned[data-scene="ocean"] .stage {
-  background: none;
-  border-bottom-color: transparent;
-  clip-path: inset(-300vh 0 0 0);
-}
-:root.pinned[data-scene="ocean"] .stage::after {
+/* The picture's last strip melts into the page color, so there is no edge
+   where the backdrop stops and the song list begins. Under that, in the last
+   16px of the radio's box, the page color itself thins out to nothing, so a
+   song scrolling under the pinned radio fades away and is not cut by a line. */
+.stage::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 48px;
+  height: 66px;
   z-index: -1;
-  background: linear-gradient(to bottom, rgba(59, 123, 208, 0), #3b7bd0);
+  background: var(--field);
+  transition: background-color 0.7s ease;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 46px, #000 50px, transparent 66px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 46px, #000 50px, transparent 66px);
   pointer-events: none;
+}
+
+/* Grace's sun sits behind the title on a phone; a dark edge keeps the small
+   white line readable on its yellow. */
+:root[data-scene="ocean"] .tagline {
+  text-shadow: 0 2px 0 var(--ink), 0 0 8px rgba(0, 0, 0, 0.6);
 }
 
 .scene-layer {
@@ -816,7 +836,7 @@ img { -webkit-touch-callout: none; }
   /* Above the backdrop, which on wide screens sits behind the whole page. */
   position: relative;
   z-index: 1;
-  padding: 22px 16px 60px;
+  padding: 12px 16px 60px;
   padding-bottom: max(60px, env(safe-area-inset-bottom));
   max-width: 760px;
   margin: 0 auto;
@@ -1213,8 +1233,14 @@ img { -webkit-touch-callout: none; }
     padding: 20px 28px 78px;
   }
 
-  /* The backdrop fills the window; Planet Zeeb hangs in the column's corner. */
-  .scene { position: fixed; }
+  /* The backdrop fills the window; Planet Zeeb hangs in the column's corner.
+     The page color is the top of each picture here (it shows only past the
+     window's edge). */
+  :root[data-scene="arcade"] { --field: #0a0612; }
+  :root[data-scene="ocean"] { --field: #0666f8; }
+  :root[data-scene="ocean"] .tagline { text-shadow: none; }
+  .scene { position: fixed; top: 0; bottom: 0; }
+  .stage::after { display: none; }
   .planet {
     left: auto;
     right: 22px;
@@ -1299,7 +1325,10 @@ img { -webkit-touch-callout: none; }
     padding: 0;
     text-align: left;
   }
-  .scene { position: fixed; }
+  :root[data-scene="arcade"] { --field: #0a0612; }
+  :root[data-scene="ocean"] { --field: #0666f8; }
+  .scene { position: fixed; top: 0; bottom: 0; }
+  .stage::after { display: none; }
   .planet { left: 8px; top: 62px; width: 44px; }
 
   .back { min-height: 44px; padding: 6px 14px 6px 8px; font-size: 17px; }
@@ -1328,9 +1357,10 @@ img { -webkit-touch-callout: none; }
   }
 }
 
-/* Too short to keep the radio pinned: let it scroll with the page. */
+/* Too short to keep the radio pinned: let it scroll with the page. Relative,
+   never static: the backdrop hangs from this box (see .scene). */
 @media (max-height: 559px) and (max-width: 599px) {
-  .stage { position: static; }
+  .stage { position: relative; }
 }
 
 /* ─── Small phones ─── */

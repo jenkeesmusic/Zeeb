@@ -669,7 +669,19 @@
     }
   } catch (_) { waves = null; }
 
+  // The title's height, for tunes.css: on a phone the backdrop reaches up
+  // from the radio's box to the top of the page, behind the title.
+  const masthead = document.querySelector('.masthead');
+  let headPx = -1;
+  function measureHead() {
+    const px = masthead ? Math.round(masthead.offsetHeight) : 0;
+    if (px === headPx) return;
+    headPx = px;
+    root.style.setProperty('--head', `${px}px`);
+  }
+
   function sizeScenes() {
+    measureHead();
     const w = sceneEl.clientWidth;
     const h = sceneEl.clientHeight;
     if (!w || !h) return;
@@ -700,26 +712,13 @@
     const rigBox = rig.getBoundingClientRect();
     const seatX = rigBox.left + rigBox.width / 2 - sceneBox.left;
     const seatY = rigBox.bottom - rigBox.height * 0.012 - sceneBox.top;
-    // On a phone the radio is pinned to the top and the songs scroll under it.
-    // There the ocean fills the whole window behind the title and the radio
-    // (tunes.css, ":root.pinned"), and only the part from the top of the
-    // screen down to the radio's buttons shows. So the picture is sized to
-    // cover the title and radio together, which keeps Grace's sun and clouds
-    // big behind the title, and it slides with the radio as the page scrolls.
-    const pinned = getComputedStyle(stage).position === 'sticky';
-    root.classList.toggle('pinned', pinned);
-    let fit = Math.max(w / OCEAN_W, h / OCEAN_H);
-    let showH = h;
-    if (pinned && scene.name === 'ocean') {
-      const head = document.querySelector('.masthead');
-      const fullH = (head ? head.offsetHeight : 0) + stage.offsetHeight;
-      fit = Math.max(w / OCEAN_W, fullH / OCEAN_H);
-      showH = stage.getBoundingClientRect().bottom - sceneBox.top;
-    }
+    // On a phone the scene is the title and the radio together, so Grace's
+    // sun and clouds come out big behind the title.
+    const fit = Math.max(w / OCEAN_W, h / OCEAN_H);
     const bw = OCEAN_W * fit;
     const bh = OCEAN_H * fit;
     const wantTop = seatY - rigBox.height * 0.2 - HORIZON * bh;
-    const top = Math.min(0, Math.max(showH - bh, wantTop));
+    const top = Math.min(0, Math.max(h - bh, wantTop));
     oceanBox.style.width = `${bw.toFixed(1)}px`;
     oceanBox.style.height = `${bh.toFixed(1)}px`;
     oceanBox.style.left = `${((w - bw) / 2).toFixed(1)}px`;
@@ -800,17 +799,11 @@
     const watch = new ResizeObserver(sizeScenes);
     watch.observe(sceneEl);
     watch.observe(rig);
+    if (masthead) watch.observe(masthead);
   }
   // The radio can move without changing size (a wider window, a turned phone).
   window.addEventListener('resize', sizeScenes);
   document.addEventListener('visibilitychange', syncScene);
-
-  // Phone ocean: keep the horizon by the radio while the page scrolls.
-  let scrollFrame = 0;
-  window.addEventListener('scroll', () => {
-    if (scrollFrame || scene.name !== 'ocean' || !root.classList.contains('pinned')) return;
-    scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; sizeScenes(); });
-  }, { passive: true });
 
   /* ------------------------------------------------------------ controls */
 
